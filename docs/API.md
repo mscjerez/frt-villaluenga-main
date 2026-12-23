@@ -96,6 +96,9 @@ Any other admin endpoint returning `401` makes the UI drop the session and show 
 | `POST /api/v1/admin/bookings/:id/comments` | `{ text }` (≤ 2000 chars). Message to the group, visible on the tracking page. Returns `Booking` (`201`). Optionally email the group. |
 | `DELETE /api/v1/admin/bookings/:id/comments/:commentId` | Returns `Booking`. |
 | `GET /api/v1/admin/bookings/:id/payment-proof` | The uploaded file, always as `Content-Disposition: attachment` with `nosniff`. The admin panel links to it directly. |
+| `POST /api/v1/admin/bookings/:id/key-handover` | Signed key delivery: `{ name, dni, signature }`, where `signature` is a list of pen strokes, each a list of `[x, y]` integers in a 600 × 300 box (`src/domain/signature.ts`). Only in `confirmed` or `refund`; `409` if already signed or returned. Generates the PDF (person, DNI, date and time, stay, signature), sets `keys: 'handed'`, adds a `history` note and emails the PDF to the house. Returns `Booking` (`201`) with `keyHandover`; `keyHandover.emailedAt` is `null` if the email failed (the signature is kept). |
+| `POST /api/v1/admin/bookings/:id/key-handover/email` | Sends the copy again. Returns `Booking`, or `503 mail_failed`. |
+| `GET /api/v1/admin/bookings/:id/key-handover` | The latest signed PDF, as an attachment. Stored encrypted. |
 
 Transition side effects (see `applyTransition` in `src/mocks/db.ts`):
 

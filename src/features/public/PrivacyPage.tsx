@@ -20,6 +20,7 @@ export function PrivacyPage() {
         <li>Datos de la persona responsable: nombre, DNI o NIE, teléfono y correo electrónico.</li>
         <li>Datos de la estancia: fechas, horarios, número de participantes y descripción de la actividad.</li>
         <li>Justificantes de pago que nos envíes.</li>
+        <li>Entrega de llaves: nombre, DNI o NIE y firma de la persona que las recoge, con la fecha y la hora.</li>
       </ul>
       <p>No pedimos datos de los menores participantes, solo su número.</p>
       <h2>Para qué los usamos</h2>

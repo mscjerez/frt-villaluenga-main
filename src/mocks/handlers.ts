@@ -5,8 +5,9 @@ import { MOCK_ADMIN } from './seed-credentials'
 import type { BookingRequest, ManualBookingRequest, NewDateBlock, PublicBooking, TransitionPayload, Booking } from '@/domain/booking'
 import { isBannerActive, type SiteBannerInput } from '@/domain/settings'
 import { API_BASE as P } from '@/api/client'
+import { isSignatureTooShort, type Signature } from '@/domain/signature'
 import type { NewLedgerEntry } from '@/domain/finance'
-import { isValidDniNie, isValidPhone } from '@/lib/validation'
+import { isValidDniNie, isValidPhone, normalizeDni } from '@/lib/validation'
 
 const SESSION_KEY = 'rcc-mock-session'
 const LOGIN_FAILS_KEY = 'rcc-mock-login-fails'
@@ -389,6 +390,52 @@ export const handlers = [
     // The mock keeps no files: it serves a placeholder PDF.
     return new HttpResponse('%PDF-1.4\n% justificante de ejemplo\n', {
       headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${b.paymentProof.fileName}"` },
+    })
+  }),
+
+  http.post(`${P}/admin/bookings/:id/key-handover`, async ({ params, request }) => {
+    await delay(700)
+    const a = requireAdmin()
+    if (a.error) return a.error
+    const b = db.bookings.find((x) => x.id === params.id)
+    if (!b) return err(404, 'not_found', 'Reserva no encontrada.')
+    const { name, dni, signature } = (await request.json()) as { name: string; dni: string; signature: Signature }
+    const fieldErrors: Record<string, string> = {}
+    if (name.trim().length < 3) fieldErrors.name = 'Indica el nombre y apellidos.'
+    if (!isValidDniNie(dni)) fieldErrors.dni = 'DNI o NIE no válido.'
+    if (isSignatureTooShort(signature)) fieldErrors.signature = 'Falta la firma.'
+    if (Object.keys(fieldErrors).length) return err(422, 'validation', 'Revisa los campos marcados.', { fieldErrors })
+    if (b.status !== 'confirmed' && b.status !== 'refund') return err(409, 'invalid_state', 'Las llaves se gestionan cuando la reserva está confirmada.')
+    if (b.keys === 'returned') return err(409, 'keys_returned', 'Las llaves de esta reserva ya están devueltas.')
+    if (b.keys === 'handed' && b.keyHandover) return err(409, 'already_signed', 'La entrega de llaves de esta reserva ya está firmada.')
+    const at = new Date().toISOString()
+    b.keys = 'handed'
+    b.keyHandover = { name: name.trim(), dni: normalizeDni(dni), signedAt: at, by: a.user.name, emailedAt: at }
+    b.history.push({ at, from: b.status, to: b.status, by: a.user.name, note: `Llaves entregadas a ${name.trim()}, con firma` })
+    b.updatedAt = at
+    persist()
+    console.info('[mock email] Entrega de llaves firmada', b.reference)
+    return HttpResponse.json(b, { status: 201 })
+  }),
+
+  http.post(`${P}/admin/bookings/:id/key-handover/email`, async ({ params }) => {
+    await delay(500)
+    const a = requireAdmin()
+    if (a.error) return a.error
+    const b = db.bookings.find((x) => x.id === params.id)
+    if (!b?.keyHandover) return err(404, 'not_found', 'Esta reserva no tiene una entrega firmada.')
+    b.keyHandover.emailedAt = new Date().toISOString()
+    persist()
+    return HttpResponse.json(b)
+  }),
+
+  http.get(`${P}/admin/bookings/:id/key-handover`, ({ params }) => {
+    const a = requireAdmin()
+    if (a.error) return a.error
+    const b = db.bookings.find((x) => x.id === params.id)
+    if (!b?.keyHandover) return err(404, 'not_found', 'Esta reserva no tiene una entrega firmada.')
+    return new HttpResponse('%PDF-1.4\n% entrega de llaves de ejemplo\n', {
+      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="entrega-llaves-${b.reference}.pdf"` },
     })
   }),
 

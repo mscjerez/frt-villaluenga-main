@@ -26,6 +26,7 @@ export const router = createBrowserRouter([
     children: [
       { path: 'login', lazy: async () => ({ Component: (await import('@/features/admin/LoginPage')).LoginPage }) },
       { path: 'activar', lazy: async () => ({ Component: (await import('@/features/admin/ActivatePage')).ActivatePage }) },
+      { path: 'reservas/:id/llaves', lazy: async () => ({ Component: (await import('@/features/admin/KeyHandoverPage')).KeyHandoverPage }) },
       {
         lazy: async () => ({ Component: (await import('@/features/admin/AdminLayout')).AdminLayout }),
         children: [

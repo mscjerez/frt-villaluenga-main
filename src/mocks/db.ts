@@ -142,6 +142,7 @@ export function createBooking(
     paidAt: null,
     paymentProof: null,
     keys: 'not_handed',
+    keyHandover: null,
     cancelReason: null,
     refund: null,
     depositRetained: 0,

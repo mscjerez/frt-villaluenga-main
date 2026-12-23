@@ -57,6 +57,8 @@ export interface Booking extends Omit<BookingRequest, 'acceptPrivacy' | 'acceptR
   paidAt: string | null
   paymentProof: { fileName: string; uploadedAt: string; verified: boolean } | null
   keys: KeysStatus
+  /** Last signed key delivery, or null if none was signed. */
+  keyHandover: KeyHandover | null
   cancelReason: string | null
   refund: { deposit: number; payment: number; reason: string; doneAt: string | null } | null
   depositRetained: number
@@ -68,6 +70,17 @@ export interface Booking extends Omit<BookingRequest, 'acceptPrivacy' | 'acceptR
   /** Messages from the house to the group, shown on the tracking page. */
   comments: BookingComment[]
   history: StatusChange[]
+}
+
+/** Who collected the keys and signed for them. The signed PDF is downloaded separately. */
+export interface KeyHandover {
+  name: string
+  dni: string
+  signedAt: string
+  /** Who handed the keys over (panel user). */
+  by: string
+  /** When the copy was emailed to the house, or null if it couldn't be sent yet. */
+  emailedAt: string | null
 }
 
 export interface BookingComment {

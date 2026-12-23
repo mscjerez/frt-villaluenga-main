@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, Phone, Mail, FileText, CheckCircle2, Copy, Check, ExternalLink, Gift, Trash2, Download } from 'lucide-react'
-import { statusMeta, transitions, transitionLabel, type Booking, type BookingStatus, type KeysStatus } from '@/domain/booking'
+import { ArrowLeft, Phone, Mail, FileText, CheckCircle2, Copy, Check, ExternalLink, Gift, Trash2, Download, PenLine } from 'lucide-react'
+import { statusMeta, transitions, transitionLabel, type Booking, type BookingStatus, type KeyHandover, type KeysStatus } from '@/domain/booking'
 import { estimatePrice } from '@/lib/pricing'
 import { trackingUrl } from '@/lib/base'
-import { API_BASE } from '@/api/client'
+import { API_BASE, ApiError } from '@/api/client'
 import { prices, site } from '@/config/site'
 import { fmtDate, fmtDateTime, fmtRange, money } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { Alert, Button, Input, Panel, Spinner, StatusBadge, Switch, Textarea } from '@/components/ui'
 import { toneDot } from '@/components/ui/tones'
-import { useAddComment, useBooking, useDeleteComment, useUpdateBooking } from './queries'
+import { useAddComment, useBooking, useDeleteComment, useResendHandover, useUpdateBooking } from './queries'
 import { TransitionDialog } from './TransitionDialog'
 
 export function BookingDetailPage() {
@@ -218,6 +218,7 @@ const keysShort: Record<KeysStatus, string> = { not_handed: 'Sin entregar', hand
 function Keys({ booking: b }: { booking: Booking }) {
   const update = useUpdateBooking(b.id)
   const editable = b.status === 'confirmed' || b.status === 'refund'
+  const canSign = editable && (b.keys === 'not_handed' || (b.keys === 'handed' && !b.keyHandover))
   return (
     <Panel title="Llaves">
       <div className="p-5">
@@ -239,8 +240,52 @@ function Keys({ booking: b }: { booking: Booking }) {
           ))}
         </div>
         {!editable && <p className="mt-3 text-xs text-ink-soft">Se gestionan cuando la reserva está confirmada.</p>}
+        {canSign && (
+          <Link
+            to={`/admin/reservas/${b.id}/llaves`}
+            className="mt-4 flex h-10 items-center justify-center gap-2 rounded-lg bg-encina-600 px-4 text-sm font-medium text-white hover:bg-encina-700"
+          >
+            <PenLine className="size-4" aria-hidden />
+            Firmar entrega de llaves
+          </Link>
+        )}
+        {b.keyHandover && <SignedHandover booking={b} handover={b.keyHandover} />}
       </div>
     </Panel>
+  )
+}
+
+function SignedHandover({ booking: b, handover: h }: { booking: Booking; handover: KeyHandover }) {
+  const resend = useResendHandover(b.id)
+  return (
+    <div className="mt-4 border-t border-piedra-200 pt-4 text-sm">
+      <p className="font-medium">
+        {b.keys === 'not_handed' ? 'Entrega firmada anterior' : 'Entrega firmada'}: {h.name}
+      </p>
+      <p className="mt-0.5 text-xs text-ink-soft">
+        <span className="font-mono">{h.dni}</span> · {fmtDateTime(h.signedAt)} · Entregó {h.by}
+      </p>
+      <p className={cn('mt-1 text-xs', h.emailedAt ? 'text-ink-soft' : 'font-medium text-busy')}>
+        {h.emailedAt ? `Copia enviada a ${site.contactEmail}` : `La copia no se ha enviado a ${site.contactEmail}`}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a href={`${API_BASE}/admin/bookings/${b.id}/key-handover`} className="inline-flex items-center gap-1 text-xs font-medium text-encina-600 hover:underline">
+          <Download className="size-3.5" aria-hidden />
+          Descargar PDF
+        </a>
+        <button
+          type="button"
+          disabled={resend.isPending}
+          onClick={() => resend.mutate()}
+          className="inline-flex items-center gap-1 text-xs font-medium text-encina-600 hover:underline disabled:opacity-50"
+        >
+          <Mail className="size-3.5" aria-hidden />
+          {resend.isPending ? 'Enviando…' : h.emailedAt ? 'Reenviar copia' : 'Enviar copia'}
+        </button>
+        {resend.isSuccess && <span className="text-xs text-free">Enviada</span>}
+      </div>
+      {resend.isError && <Alert className="mt-3">{resend.error instanceof ApiError ? resend.error.message : 'No se ha podido enviar.'}</Alert>}
+    </div>
   )
 }
 

@@ -1,5 +1,6 @@
 import { api } from './client'
 import type { Booking, BookingComment, DateBlock, KeysStatus, ManualBookingRequest, NewDateBlock, TransitionPayload } from '@/domain/booking'
+import type { Signature } from '@/domain/signature'
 import type { SiteBanner, SiteBannerInput } from '@/domain/settings'
 import type { LedgerEntry, NewLedgerEntry } from '@/domain/finance'
 
@@ -33,6 +34,12 @@ export interface BookingPatch {
   free?: boolean
 }
 
+export interface HandoverInput {
+  name: string
+  dni: string
+  signature: Signature
+}
+
 export interface SystemInfo {
   api: { version: string; commit: string; startedAt: string; node: string }
 }
@@ -58,6 +65,9 @@ export const adminApi = {
 
   addComment: (id: string, text: string) => api.post<Booking>(`/admin/bookings/${id}/comments`, { text }),
   deleteComment: (id: string, commentId: BookingComment['id']) => api.del<Booking>(`/admin/bookings/${id}/comments/${commentId}`),
+
+  signHandover: (id: string, data: HandoverInput) => api.post<Booking>(`/admin/bookings/${id}/key-handover`, data as unknown as Record<string, unknown>),
+  resendHandover: (id: string) => api.post<Booking>(`/admin/bookings/${id}/key-handover/email`),
 
   blocks: () => api.get<DateBlock[]>('/admin/blocks'),
   addBlock: (block: NewDateBlock) => api.post<DateBlock>('/admin/blocks', block as unknown as Record<string, unknown>),

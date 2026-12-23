@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { adminApi, type BookingPatch } from '@/api/admin'
+import { adminApi, type BookingPatch, type HandoverInput } from '@/api/admin'
 import type { Booking, ManualBookingRequest, NewDateBlock, TransitionPayload } from '@/domain/booking'
 import type { SiteBannerInput } from '@/domain/settings'
 import type { NewLedgerEntry } from '@/domain/finance'
@@ -47,6 +47,16 @@ export const useTransition = (id: string) => {
 export const useUpdateBooking = (id: string) => {
   const onSuccess = useBookingUpdated()
   return useMutation({ mutationFn: (p: BookingPatch) => adminApi.updateBooking(id, p), onSuccess })
+}
+
+export const useSignHandover = (id: string) => {
+  const onSuccess = useBookingUpdated()
+  return useMutation({ mutationFn: (data: HandoverInput) => adminApi.signHandover(id, data), onSuccess })
+}
+
+export const useResendHandover = (id: string) => {
+  const onSuccess = useBookingUpdated()
+  return useMutation({ mutationFn: () => adminApi.resendHandover(id), onSuccess })
 }
 
 export const useAddComment = (id: string) => {
